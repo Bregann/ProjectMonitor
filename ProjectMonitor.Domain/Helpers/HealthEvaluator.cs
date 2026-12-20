@@ -97,9 +97,11 @@ namespace ProjectMonitor.Domain.Helpers
 
             AddSecurityIssues(project, github, issues);
 
+            // The Expo SDK check workflow only opens this issue for a new major SDK, so it's worth a warning and an alert.
+            // The title names the SDK, so a newer SDK arriving before the last upgrade is a new alert.
             foreach (IssueInfo expo in github.ExpoIssues)
             {
-                issues.Add(new($"expo:{project.Project.Slug}", HealthLevel.Info, "Expo", expo.Title, expo.Url));
+                issues.Add(new($"expo:{project.Project.Slug}:{expo.Title}", HealthLevel.Warning, "Expo", expo.Title, expo.Url, Alert: true));
             }
 
             List<PullRequestInfo> waiting = github.OpenPullRequests.Where(x => x.IsRenovate).ToList();

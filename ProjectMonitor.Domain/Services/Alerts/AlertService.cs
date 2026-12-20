@@ -7,7 +7,8 @@ using ProjectMonitor.Domain.Interfaces.Jobs;
 namespace ProjectMonitor.Domain.Services.Alerts
 {
     /// <summary>
-    /// Sends a Telegram message (via CommsSender) when a critical problem appears and again when it clears.
+    /// Sends a Telegram message (via CommsSender) when a critical problem, or an issue marked Alert (a new Expo SDK),
+    /// appears and again when it clears.
     /// Problems that already exist when the monitor starts are not re-announced, so redeploys don't spam.
     /// </summary>
     public class AlertService(IDashboardStateHelper state, AlertTracker tracker, ICommsSenderClient commsSender) : IAlertService
@@ -20,13 +21,13 @@ namespace ProjectMonitor.Domain.Services.Alerts
                 return;
             }
 
-            List<(string Project, HealthIssue Issue)> critical = state.GetProjects()
+            List<(string Project, HealthIssue Issue)> alerting = state.GetProjects()
                 .SelectMany(p => HealthEvaluator.Evaluate(p, DateTime.UtcNow).Issues
-                    .Where(i => i.Level == HealthLevel.Critical)
+                    .Where(i => i.Level == HealthLevel.Critical || i.Alert)
                     .Select(i => (p.Project.Name, i)))
                 .ToList();
 
-            foreach (AlertMessage message in tracker.Update(critical))
+            foreach (AlertMessage message in tracker.Update(alerting))
             {
                 await commsSender.SendTelegramMessage(message.Text);
             }
