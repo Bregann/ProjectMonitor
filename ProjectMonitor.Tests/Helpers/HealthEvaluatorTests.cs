@@ -89,18 +89,44 @@ namespace ProjectMonitor.Tests.Helpers
         }
 
         [Test]
-        public void Evaluate_RenovatePrsAndExpoIssue_AreInfo()
+        public void Evaluate_RenovatePrs_AreInfo()
         {
             PullRequestInfo renovatePr = new(5, "Update eslint", "u", "renovate[bot]", "renovate/eslint-10.x", false, TestData.Now);
             PullRequestInfo myPr = new(6, "Feature", "u", "Bregann", "feature/x", false, TestData.Now);
-            IssueInfo expo = new(7, "Expo updates needed for orbit.app", "u", TestData.Now);
 
-            ProjectSnapshot snapshot = TestData.Snapshot(github: TestData.GitHub(pullRequests: [renovatePr, myPr], expoIssues: [expo]));
+            ProjectSnapshot snapshot = TestData.Snapshot(github: TestData.GitHub(pullRequests: [renovatePr, myPr]));
 
             ProjectHealth health = HealthEvaluator.Evaluate(snapshot, TestData.Now);
 
             Assert.That(health.Level, Is.EqualTo(HealthLevel.Info));
-            Assert.That(health.Issues.Select(x => x.Message), Is.EquivalentTo(new[] { "1 dependency update PR waiting for review", "Expo updates needed for orbit.app" }));
+            Assert.That(health.Issues.Select(x => x.Message), Is.EquivalentTo(new[] { "1 dependency update PR waiting for review" }));
+        }
+
+        [Test]
+        public void Evaluate_ExpoIssue_IsAlertingWarning()
+        {
+            IssueInfo expo = new(7, "Expo SDK 59 available for orbit.app", "u", TestData.Now);
+
+            ProjectSnapshot snapshot = TestData.Snapshot(github: TestData.GitHub(expoIssues: [expo]));
+
+            ProjectHealth health = HealthEvaluator.Evaluate(snapshot, TestData.Now);
+            HealthIssue issue = health.Issues.Single();
+
+            Assert.That(health.Level, Is.EqualTo(HealthLevel.Warning));
+            Assert.That(issue.Message, Is.EqualTo("Expo SDK 59 available for orbit.app"));
+            Assert.That(issue.Alert, Is.True);
+        }
+
+        [Test]
+        public void Evaluate_ExpoIssueForNewerSdk_HasNewKey()
+        {
+            IssueInfo sdk59 = new(7, "Expo SDK 59 available for orbit.app", "u", TestData.Now);
+            IssueInfo sdk60 = sdk59 with { Title = "Expo SDK 60 available for orbit.app" };
+
+            string key59 = HealthEvaluator.Evaluate(TestData.Snapshot(github: TestData.GitHub(expoIssues: [sdk59])), TestData.Now).Issues.Single().Key;
+            string key60 = HealthEvaluator.Evaluate(TestData.Snapshot(github: TestData.GitHub(expoIssues: [sdk60])), TestData.Now).Issues.Single().Key;
+
+            Assert.That(key60, Is.Not.EqualTo(key59));
         }
 
         [Test]

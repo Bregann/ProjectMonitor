@@ -43,5 +43,16 @@ namespace ProjectMonitor.Tests.Helpers
 
             Assert.That(resolved.Single().Text, Is.EqualTo("✅ Orbit: resolved: api is down"));
         }
+
+        [Test]
+        public void Update_NewNonCriticalAlert_UsesBell()
+        {
+            AlertTracker tracker = new();
+            tracker.Update([]);
+
+            IReadOnlyList<AlertMessage> messages = tracker.Update([("Orbit", new HealthIssue("expo", HealthLevel.Warning, "Expo", "Expo SDK 59 available for orbit.app", null, Alert: true))]);
+
+            Assert.That(messages.Single().Text, Is.EqualTo("🔔 Orbit: Expo SDK 59 available for orbit.app"));
+        }
     }
 }
