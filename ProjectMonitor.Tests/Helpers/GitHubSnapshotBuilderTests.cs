@@ -140,7 +140,7 @@ namespace ProjectMonitor.Tests.Helpers
             Assert.That(snapshot.SecurityAlerts, Is.Empty);
             Assert.That(snapshot.SecurityAlertsError, Does.Contain("Dependabot alerts"));
         }
-    
+
         [Test]
         public void Build_PullRequestProblems_ComeFromFailedStatusesAndChecks()
         {
@@ -166,5 +166,5 @@ namespace ProjectMonitor.Tests.Helpers
             Assert.That(problems[2], Is.Null, "checks still running aren't a problem");
             Assert.That(problems[3], Is.Null, "no checks read means no problem shown");
         }
-}
+    }
 }
