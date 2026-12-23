@@ -104,7 +104,18 @@ namespace ProjectMonitor.Domain.Helpers
                 issues.Add(new($"expo:{project.Project.Slug}:{expo.Title}", HealthLevel.Warning, "Expo", expo.Title, expo.Url, Alert: true));
             }
 
-            List<PullRequestInfo> waiting = github.OpenPullRequests.Where(x => x.IsRenovate).ToList();
+            // Update PRs that can't be merged as they are (lock file not updated, CI failing) need a hand, so they're warnings.
+            foreach (PullRequestInfo pr in github.OpenPullRequests.Where(x => x.IsRenovate && x.Problem is not null))
+            {
+                issues.Add(new(
+                    $"pr-problem:{project.Project.Slug}:{pr.Number}",
+                    HealthLevel.Warning,
+                    "Updates",
+                    $"#{pr.Number} {pr.Title} needs fixing: {pr.Problem}",
+                    pr.Url));
+            }
+
+            List<PullRequestInfo> waiting = github.OpenPullRequests.Where(x => x.IsRenovate && x.Problem is null).ToList();
 
             if (waiting.Count > 0)
             {

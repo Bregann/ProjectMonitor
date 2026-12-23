@@ -37,6 +37,15 @@ namespace ProjectMonitor.Domain.Helpers
             return issues.Where(x => x.PullRequest is null).ToList();
         }
 
+        public async Task<GitHubPullRequestChecks> GetCommitChecks(string repo, string sha)
+        {
+            Task<GitHubCombinedStatusResponse> statuses = Get<GitHubCombinedStatusResponse>($"repos/{Owner}/{repo}/commits/{sha}/status");
+            Task<GitHubCheckRunsResponse> checkRuns = Get<GitHubCheckRunsResponse>($"repos/{Owner}/{repo}/commits/{sha}/check-runs?per_page=100");
+
+            await Task.WhenAll(statuses, checkRuns);
+            return new GitHubPullRequestChecks(statuses.Result.Statuses, checkRuns.Result.CheckRuns);
+        }
+
         public async Task<List<GitHubDependabotAlertResponse>?> GetOpenDependabotAlerts(string repo)
         {
             using HttpRequestMessage request = CreateRequest($"repos/{Owner}/{repo}/dependabot/alerts?state=open&per_page=100");

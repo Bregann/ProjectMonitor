@@ -103,6 +103,25 @@ namespace ProjectMonitor.Tests.Helpers
         }
 
         [Test]
+        public void Evaluate_RenovatePrWithProblem_IsWarningAndNotCountedAsWaiting()
+        {
+            PullRequestInfo broken = new(5, "Update sass to v2", "u", "Bregann", "renovate/sass-2.x", false, TestData.Now, "Renovate couldn't update the lock files");
+            PullRequestInfo fine = new(6, "Update electron", "u", "Bregann", "renovate/electron", false, TestData.Now);
+
+            ProjectSnapshot snapshot = TestData.Snapshot(github: TestData.GitHub(pullRequests: [broken, fine]));
+
+            ProjectHealth health = HealthEvaluator.Evaluate(snapshot, TestData.Now);
+
+            Assert.That(health.Level, Is.EqualTo(HealthLevel.Warning));
+            Assert.That(health.Issues.Select(x => x.Message), Is.EqualTo(new[]
+            {
+                "#5 Update sass to v2 needs fixing: Renovate couldn't update the lock files",
+                "1 dependency update PR waiting for review"
+            }));
+            Assert.That(health.Issues.First().Url, Is.EqualTo("u"));
+        }
+
+        [Test]
         public void Evaluate_ExpoIssue_IsAlertingWarning()
         {
             IssueInfo expo = new(7, "Expo SDK 59 available for orbit.app", "u", TestData.Now);
