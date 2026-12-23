@@ -140,5 +140,31 @@ namespace ProjectMonitor.Tests.Helpers
             Assert.That(snapshot.SecurityAlerts, Is.Empty);
             Assert.That(snapshot.SecurityAlertsError, Does.Contain("Dependabot alerts"));
         }
+
+        [Test]
+        public void Build_PullRequestProblems_ComeFromFailedStatusesAndChecks()
+        {
+            List<GitHubPullRequestResponse> prs =
+            [
+                new() { Number = 1, Title = "Update sass", Head = new GitHubRef { Ref = "renovate/sass", Sha = "a" } },
+                new() { Number = 2, Title = "Update electron", Head = new GitHubRef { Ref = "renovate/electron", Sha = "b" } },
+                new() { Number = 3, Title = "Update react", Head = new GitHubRef { Ref = "renovate/react", Sha = "c" } },
+            ];
+
+            Dictionary<int, GitHubPullRequestChecks> checks = new()
+            {
+                [1] = new(
+                    [new GitHubCommitStatus { Context = "renovate/artifacts", State = "failure" }, new GitHubCommitStatus { Context = "renovate/stability-days", State = "success" }],
+                    [new GitHubCheckRun { Name = "Next.js site", Status = "completed", Conclusion = "failure" }, new GitHubCheckRun { Name = "API", Status = "completed", Conclusion = "success" }]),
+                [2] = new([], [new GitHubCheckRun { Name = "Electron", Status = "in_progress" }]),
+            };
+
+            GitHubSnapshot snapshot = GitHubSnapshotBuilder.Build(Repo, [], prs, [], [], TestData.Now, checks);
+            Dictionary<int, string?> problems = snapshot.OpenPullRequests.ToDictionary(x => x.Number, x => x.Problem);
+
+            Assert.That(problems[1], Is.EqualTo("Renovate couldn't update the lock files; failing: Next.js site"));
+            Assert.That(problems[2], Is.Null, "checks still running aren't a problem");
+            Assert.That(problems[3], Is.Null, "no checks read means no problem shown");
+        }
     }
 }

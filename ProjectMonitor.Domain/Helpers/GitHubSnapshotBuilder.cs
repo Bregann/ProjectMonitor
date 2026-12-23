@@ -7,6 +7,7 @@ namespace ProjectMonitor.Domain.Helpers
     {
         public const string ExpoIssueLabel = "expo-updates";
         public const string DependencyDashboardTitle = "Dependency Dashboard";
+        public const string RenovateArtifactsContext = "renovate/artifacts";
 
         /// <summary>Workflows with no run on the default branch for this long are treated as removed (their old runs stay in GitHub's history).</summary>
         public static readonly TimeSpan InactiveWorkflowAfter = TimeSpan.FromDays(30);
@@ -26,7 +27,8 @@ namespace ProjectMonitor.Domain.Helpers
             IReadOnlyList<GitHubPullRequestResponse> pullRequests,
             IReadOnlyList<GitHubIssueResponse> issues,
             IReadOnlyList<GitHubDependabotAlertResponse>? alerts,
-            DateTime nowUtc)
+            DateTime nowUtc,
+            IReadOnlyDictionary<int, GitHubPullRequestChecks>? pullRequestChecks = null)
         {
             List<WorkflowRunInfo> allRuns = runs.Select(ToRunInfo).OrderByDescending(x => x.CreatedUtc).ToList();
 
@@ -62,7 +64,7 @@ namespace ProjectMonitor.Domain.Helpers
                 LatestRunPerWorkflow: latestPerWorkflow,
                 ActiveRuns: allRuns.Where(x => x.IsActive).ToList(),
                 RecentRuns: allRuns.Take(20).ToList(),
-                OpenPullRequests: pullRequests.Select(ToPullRequestInfo).OrderByDescending(x => x.CreatedUtc).ToList(),
+                OpenPullRequests: pullRequests.Select(x => ToPullRequestInfo(x, pullRequestChecks?.GetValueOrDefault(x.Number))).OrderByDescending(x => x.CreatedUtc).ToList(),
                 SecurityAlerts: securityAlerts,
                 SecurityAlertsError: alerts is null ? "Can't read security alerts: give the GitHub token \"Dependabot alerts: Read\" and make sure alerts are enabled for the repo." : null,
                 ExpoIssues: expoIssues,
@@ -90,7 +92,44 @@ namespace ProjectMonitor.Domain.Helpers
                 Actor: run.Actor?.Login);
         }
 
-        private static PullRequestInfo ToPullRequestInfo(GitHubPullRequestResponse pr)
+        /// <summary>
+        /// Why a PR can't be merged as it stands: Renovate failing to update a lock file (its "renovate/artifacts" status),
+        /// another failed status, or failing check runs. Pending checks aren't a problem. Null when nothing has failed.
+        /// </summary>
+        public static string? DescribeProblem(GitHubPullRequestChecks? checks)
+        {
+            if (checks is null)
+            {
+                return null;
+            }
+
+            List<string> problems = [];
+
+            if (checks.Statuses.Any(x => x.Context == RenovateArtifactsContext && x.State is "failure" or "error"))
+            {
+                problems.Add("Renovate couldn't update the lock files");
+            }
+
+            problems.AddRange(checks.Statuses
+                .Where(x => x.Context != RenovateArtifactsContext && x.State is "failure" or "error")
+                .Select(x => $"\"{x.Context}\" failed"));
+
+            List<string> failedRuns = checks.CheckRuns
+                .Where(x => x.Conclusion is "failure" or "timed_out" or "startup_failure" or "action_required")
+                .Select(x => x.Name)
+                .Distinct()
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (failedRuns.Count > 0)
+            {
+                problems.Add($"failing: {string.Join(", ", failedRuns)}");
+            }
+
+            return problems.Count == 0 ? null : string.Join("; ", problems);
+        }
+
+        private static PullRequestInfo ToPullRequestInfo(GitHubPullRequestResponse pr, GitHubPullRequestChecks? checks)
         {
             return new PullRequestInfo(
                 Number: pr.Number,
@@ -99,7 +138,8 @@ namespace ProjectMonitor.Domain.Helpers
                 Author: pr.User?.Login ?? "",
                 Branch: pr.Head.Ref,
                 IsDraft: pr.Draft,
-                CreatedUtc: DateTime.SpecifyKind(pr.CreatedAt, DateTimeKind.Utc));
+                CreatedUtc: DateTime.SpecifyKind(pr.CreatedAt, DateTimeKind.Utc),
+                Problem: DescribeProblem(checks));
         }
 
         private static IssueInfo ToIssueInfo(GitHubIssueResponse issue)

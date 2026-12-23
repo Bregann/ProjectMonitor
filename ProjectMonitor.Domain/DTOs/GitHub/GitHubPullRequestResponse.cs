@@ -30,5 +30,8 @@ namespace ProjectMonitor.Domain.DTOs.GitHub
     {
         [JsonPropertyName("ref")]
         public string Ref { get; set; } = "";
+
+        [JsonPropertyName("sha")]
+        public string Sha { get; set; } = "";
     }
 }

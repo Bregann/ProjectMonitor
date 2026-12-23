@@ -256,7 +256,7 @@
         </MudTabPanel>
 
         @* ── Pull requests ────────────────────────────────────── *@
-        <MudTabPanel Text="Pull requests" BadgeData="@(_github.OpenPullRequests.Count > 0 ? _github.OpenPullRequests.Count : null)" BadgeColor="Color.Primary">
+        <MudTabPanel Text="Pull requests" BadgeData="@(_github.OpenPullRequests.Count > 0 ? _github.OpenPullRequests.Count : null)" BadgeColor="@(_github.OpenPullRequests.Any(x => x.Problem is not null) ? Color.Warning : Color.Primary)">
             @if (_github.OpenPullRequests.Count == 0)
             {
                 <div class="empty-state">
@@ -285,6 +285,12 @@
                                         @if (pr.IsDraft)
                                         {
                                             <MudChip T="string" Size="Size.Small" Variant="Variant.Text">Draft</MudChip>
+                                        }
+                                        @if (pr.Problem is not null)
+                                        {
+                                            <MudTooltip Text="@pr.Problem">
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text" Icon="@Icons.Material.Filled.Warning">Needs fixing</MudChip>
+                                            </MudTooltip>
                                         }
                                     </td>
                                     <td>@pr.Author</td>
