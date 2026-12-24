@@ -114,7 +114,7 @@ All background work is Hangfire recurring jobs (`Helpers/HangfireJobSetup.cs`), 
 
 ## Deployment
 
-Pushing to `main` builds the image on the Unraid runner and pushes `192.168.1.100:5000/projectmonitor:latest`. Then force-update the container on Unraid. It listens on port **8080**, and `/healthz` returns 200 for health checks.
+Pushing to `main` builds the image on GitHub's runners and pushes `ghcr.io/bregann/projectmonitor:latest` (the Actions tab also has a Run workflow button). Then force-update the container on Unraid. It listens on port **8080**, and `/healthz` returns 200 for health checks.
 
 ## Project layout
 
